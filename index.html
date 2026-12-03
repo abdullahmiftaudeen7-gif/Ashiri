@@ -177,7 +177,8 @@ a.link{color:var(--brand);font-weight:700;background:none;border:0;padding:0;cur
 .bar .pend{background:var(--gold)}
 @keyframes grow{from{width:0}}
 .foot{max-width:680px;margin:24px auto 0;text-align:center;font-size:12px;color:var(--muted)}
-.foot{padding:0 62px}.foot .credit{margin-top:8px;font-size:12.5px;line-height:1.6}.foot .credit a{color:inherit;text-decoration:underline}
+.foot{padding:0 62px}.search{position:relative;margin:4px 0 12px}.search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);opacity:.65;pointer-events:none}.search input{width:100%;padding-left:44px;padding-right:40px}.search .clr{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:inherit;font-size:24px;line-height:1;padding:6px 10px;cursor:pointer}
+.foot .credit{margin-top:8px;font-size:12.5px;line-height:1.6}.foot .credit a{color:inherit;text-decoration:underline}
 .rchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .rc{min-width:32px;height:32px;padding:0 7px;border-radius:99px;display:inline-grid;place-items:center;font-size:12px;font-weight:800;background:var(--line);color:var(--muted);font-variant-numeric:tabular-nums}
 .rc.g{background:var(--ok);color:#fff}.rc.y{background:#F2C21B;color:#2a2000}.rc.r{background:var(--bad);color:#fff}
@@ -364,8 +365,8 @@ function payDue(p){
   if(p.due)return p.due;var cs=allCycles(),dn=dnOf(p.at),pick=cs[0];
   cs.forEach(function(k){if(keyDn(k)<=dn)pick=k});return pick;
 }
-/* Yellow window: 10-day = up to 5 days late. Monthly = until the 2nd of the next month (red from the 3rd). */
-function graceDays(k){if(SC!=='m')return 5;var p=k.split('-'),y=+p[0],m=+p[1]+1;if(m>12){m=1;y++}return Math.max(1,keyDn(y+'-'+pad(m)+'-02')-keyDn(k))}
+/* Yellow window: up to 5 days late for both schemes; red from the 6th day. */
+function graceDays(k){return 5}
 function timing(p){
   var late=dnOf(p.at)-keyDn(payDue(p));
   if(late<=0)return{c:'green',d:'g',t:'On time'};
@@ -399,7 +400,7 @@ function cycleState(mid,k){
   return{c:'red',d:'r',t:part||'Not paid',paid:false};
 }
 function legendHTML(){
-  if(SC==='m')return '<div class="legend"><span><i class="dotc g"></i> Paid on the 30th: green</span><span><i class="dotc y"></i> Paid on the 1st or 2nd (after the 30th): marked yellow</span><span><i class="dotc r"></i> Paid from the 3rd, or not at all: marked red</span><span><i class="dotc n"></i> Sent but not confirmed yet: no colour until the admin confirms</span></div>';
+  if(SC==='m')return '<div class="legend"><span><i class="dotc g"></i> Paid on the 30th: green</span><span><i class="dotc y"></i> Paid 1 to 5 days after the 30th: marked yellow</span><span><i class="dotc r"></i> Paid more than 5 days late, or not at all: marked red</span><span><i class="dotc n"></i> Sent but not confirmed yet: no colour until the admin confirms</span></div>';
   return '<div class="legend"><span><i class="dotc g"></i> Paid on the due date (10th, 20th, 30th): green</span><span><i class="dotc y"></i> Paid on the 11th to 15th (21st to 25th): marked yellow</span><span><i class="dotc r"></i> Paid from the 16th (26th) onward: late, marked red</span><span><i class="dotc n"></i> Sent but not confirmed yet: no colour until the admin confirms</span></div>';
 }
 function redCycles(m){return cyclesFor(m).filter(function(k){return cycleState(m.id,k).c==='red'})}
@@ -411,7 +412,7 @@ function rulesCard(sc){
   return inS(sc,function(){
     var ttl=mOn()?(sc==='m'?'Monthly contribution rules':'10-day contribution rules'):'Ajo rules';
     var first=sc==='m'?'The monthly contribution is collected once a month, on the 30th (the last day in February). '+payTxt():'Contribution is collected every 10 days: the 10th, 20th and 30th. '+payTxt();
-    var col=sc==='m'?'<li>Pay on the 30th (the last day in February) and you are marked <b>green</b>. Pay on the 1st or 2nd of the next month and you are marked <b>yellow</b>. Pay from the 3rd, or not at all, and you are marked <b>red</b>. Red means late.</li>':'<li>Pay on the date and you are marked <b>green</b>. Pay from the 11th to the 15th and you are marked <b>yellow</b>. Pay from the 16th onward, or not at all, and you are marked <b>red</b>. Red means late.</li>';
+    var col=sc==='m'?'<li>Pay on the 30th (the last day in February) and you are marked <b>green</b>. Pay 1 to 5 days after that and you are marked <b>yellow</b>. Pay more than 5 days late, or not at all, and you are marked <b>red</b>. Red means late.</li>':'<li>Pay on the date and you are marked <b>green</b>. Pay from the 11th to the 15th and you are marked <b>yellow</b>. Pay from the 16th onward, or not at all, and you are marked <b>red</b>. Red means late.</li>';
     return '<div class="card"><h3>'+ttl+'</h3><ul class="small" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px"><li>'+first+'</li>'+col+'<li>Your colour is marked automatically as soon as the admin confirms that your money has arrived.</li><li><b>If you have any red in your list, your ajo receiving is put on hold, even if you are on number 1.</b></li><li>So everyone should prepare, pay on time, and make sure you have no red.</li></ul></div>';
   });
 }
@@ -546,6 +547,17 @@ function removeMember(id){
     bt.commit().then(function(){toast(mm.name+' removed')},function(){toast('Could not remove. Check your internet.')});return;
   }
   db.members=db.members.filter(function(x){return x.id!==id});save();render();toast(mm.name+' removed');
+}
+function moneyCard(){
+  var inn={d:0,m:0},out={d:0,m:0},owe={d:0,m:0};
+  db.payments.forEach(function(p){if(p.status==='confirmed')inn[scOf(p)==='m'?'m':'d']+=p.amount||0});
+  (db.payouts||[]).forEach(function(x){out[scOf(x)==='m'?'m':'d']+=x.amount||0});
+  payoutRows().forEach(function(r){owe[r.sc==='m'?'m':'d']+=Math.max(0,r.left||0)});
+  function st(l,v,sub){return '<div class="stat"><span class="label">'+l+'</span><b class="big" style="font-size:20px">'+naira(v)+'</b>'+(sub?'<span class="small muted">'+sub+'</span>':'')+'</div>'}
+  function box(sc,title){return '<div class="card"><h3>'+title+'</h3><div class="grid2">'+st('Money in (confirmed)',inn[sc])+st('Money out (paid out)',out[sc])+st('Money in hand',inn[sc]-out[sc],'In minus out')+st('Still to pay out',owe[sc],'Spun numbers not fully paid')+'</div></div>'}
+  var h=box('d',mOn()?'10-day contribution money':'Money in and out');
+  if(mOn()){h+=box('m','Monthly contribution money');h+='<div class="card"><h3>Both together</h3><div class="grid2">'+st('Money in (confirmed)',inn.d+inn.m)+st('Money out (paid out)',out.d+out.m)+st('Money in hand',inn.d+inn.m-out.d-out.m)+st('Still to pay out',owe.d+owe.m)+'</div></div>'}
+  return h;
 }
 function paidOutTab(){
   var rows=payoutRows(),ent=0,paid=0;rows.forEach(function(r){ent+=r.ent;paid+=r.paid});
@@ -800,7 +812,7 @@ var GI=[
  {k:['when do i pay','due','date','which day','what day','deadline','10th','20th','30th','schedule','next contribution','collection','when is'],a:function(m){
    var x=gEach(m,function(sc){return (mOn()?schName(sc)+': ':'')+collectTxt()+(m?'\nYour next one: '+gNext():'')});return x}},
  {k:['colour','color','green','yellow','red','late','on time','marked','hold','on hold'],a:function(m){
-   return 'Your colour tells how early you paid.\nGreen: you paid on the date.\nYellow: you paid a little late. 10-day: up to 5 days late. Monthly: on the 1st or 2nd.\nRed: you paid later than that, or did not pay. Monthly: red starts on the 3rd.\nThe colour shows only after the admin confirms your money.\nIf you have any red, your payout is put on hold. Pay what is left and speak to the admin.'}},
+   return 'Your colour tells how early you paid.\nGreen: you paid on the date.\nYellow: you paid a little late (up to 5 days).\nRed: you paid later than that, or did not pay.\nThe colour shows only after the admin confirms your money.\nIf you have any red, your payout is put on hold. Pay what is left and speak to the admin.'}},
  {k:['owe','balance','remain','left','how much do i','still need','still pay','complete','outstanding','how much more','part paid'],a:function(m){
    if(!m)return 'Please log in first. Then I can tell you how much is left for your contribution.';
    var x=gEach(m,function(sc){var need=amt(m),cs=cyclesFor(m).concat(aheadKeys(m,false)),c=null,i;for(i=0;i<cs.length;i++){if(paidSum(m.id,cs[i],false)<need){c=cs[i];break}}
@@ -908,7 +920,7 @@ function adminShell(){
     h+=spinSwitch('d')+(mOn()?spinSwitch('m'):'');h+=inS('d',function(){return periodCard()})+(mOn()?inS('m',function(){return periodCard()}):'');
     var conf=db.payments.filter(function(p){return p.status==='confirmed'}).reduce(function(t,p){return t+p.amount},0);
     var spun=0,spotsAll=0;['d','m'].forEach(function(sc){if(sc==='m'&&!mOn())return;inS(sc,function(){var hd=holders();wheelNumbers().forEach(function(x){spotsAll+=capOf(x);spun+=Math.min((hd[x]||[]).length,capOf(x))})})});
-    h+='<div class="grid2"><div class="stat"><span class="label">Members</span><b class="big">'+db.members.length+'</b></div><div class="stat"><span class="label">Spots taken</span><b class="big">'+spun+' / '+spotsAll+'</b></div><div class="stat"><span class="label">Confirmed</span><b class="big" style="font-size:22px">'+naira(conf)+'</b></div><div class="stat"><span class="label">Paid out</span><b class="big" style="font-size:22px">'+naira(totalPaidOut())+'</b></div><div class="stat"><span class="label">To confirm</span><b class="big">'+pend+'</b></div></div>';
+    h+='<div class="grid2"><div class="stat"><span class="label">Members</span><b class="big">'+db.members.length+'</b></div><div class="stat"><span class="label">Spots taken</span><b class="big">'+spun+' / '+spotsAll+'</b></div><div class="stat"><span class="label">To confirm</span><b class="big">'+pend+'</b></div></div>'+moneyCard();
     h+='<div class="card"><h3>Needs attention</h3>'+(pend||un||db.members.some(onHoldAny)?'<p>'+(pend?pend+' payment(s) waiting for confirmation. ':'')+(un?un+' unread message(s). ':'')+(db.members.some(onHoldAny)?db.members.filter(onHoldAny).length+' member(s) have red, so their payout is on hold.':'')+'</p>':'<p class="muted">Nothing waiting.</p>')+'</div>';
     var pdue=payoutRows().filter(function(r){return r.st==='due'}).length;
     if(pdue)h+='<div class="card"><h3>Payouts due now</h3><p>'+pdue+' member number(s) are due to collect.</p><button class="btn" data-act="atab" data-v="paidout">Open Paid out</button></div>';
@@ -926,10 +938,10 @@ function adminShell(){
     }).join('')+'</div>':'<p class="empty">No payments yet.</p>')+'</div>';
   }
   if(ui.atab==='members'){
-    var msc=curAdminSc(),mlist=db.members.filter(function(m){return joined(m,msc)}),mcnt={d:db.members.filter(function(m){return joined(m,'d')}).length,m:mOn()?db.members.filter(function(m){return joined(m,'m')}).length:0};
-    h+=membersSwitch(mcnt)+'<div class="card"><h2>'+(mOn()?schName(msc)+' members':'Members')+' ('+mlist.length+')</h2>'+(mlist.length?'<div class="list">'+mlist.map(function(m){
+    var msc=curAdminSc(),mq=String(ui.mq||'').trim().toLowerCase(),mall=db.members.filter(function(m){return joined(m,msc)}),mlist=mq?mall.filter(function(m){return (String(m.name)+' '+String(m.phone)+' '+String(m.location)).toLowerCase().indexOf(mq)>=0}):mall,mcnt={d:db.members.filter(function(m){return joined(m,'d')}).length,m:mOn()?db.members.filter(function(m){return joined(m,'m')}).length:0};
+    h+=membersSwitch(mcnt)+'<div class="card"><h2>'+(mOn()?schName(msc)+' members':'Members')+' ('+(mq?mlist.length+' of '+mall.length:mlist.length)+')</h2><div class="search"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="m-q" type="search" placeholder="Search a name or phone" value="'+esc(ui.mq||'')+'" autocomplete="off" aria-label="Search members">'+(mq?'<button type="button" class="clr" data-act="mqclear" aria-label="Clear search">×</button>':'')+'</div>'+(mlist.length?'<div class="list">'+mlist.map(function(m){
       return '<div class="item"><div><b>'+esc(m.name)+'</b>'+(onHoldAny(m)?' <span class="pill red">Payout on hold</span>':'')+'<br><span class="small muted">'+esc(m.phone)+' · '+esc(m.location)+'<br>Pays <b>'+inS(msc,function(){return naira(amt(m))})+'</b> '+(msc==='m'?'every month':'every 10 days')+'<br>Payout: '+(m.payout?esc(m.payout.bank)+' · '+esc(m.payout.number)+' · '+esc(m.payout.name):'not added yet')+'<br>Registered '+fmt(m.created)+'</span>'+((onHoldAny(m)||m.released)?'<div class="row" style="justify-content:flex-start;margin-top:6px"><span class="small muted">'+(m.released?'Hold released by admin':'Red on: '+redLabels(m).join(', '))+'</span><button class="btn ghost sm" data-act="release" data-id="'+m.id+'">'+(m.released?'Put hold back':'Release hold')+'</button></div>':'')+'</div><div style="text-align:right">'+memberSchemes(m)+'<br><button class="btn sm" data-act="msgmember" data-id="'+m.id+'" style="margin-top:6px">Message</button> <button class="btn ghost sm" data-act="amtedit" data-id="'+m.id+'" style="margin-top:6px">Change amount</button> <button class="btn ghost sm" data-act="delask" data-id="'+m.id+'" style="margin-top:6px;color:var(--bad)">Remove member</button></div></div>'+(ui.delAsk===m.id?'<div class="notice" style="margin-bottom:8px"><b>Remove '+esc(m.name)+'?</b> Their number(s) become free again. Their payment history stays on record.<div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn bad sm" data-act="delmember" data-id="'+m.id+'">Yes, remove</button><button class="btn ghost sm" data-act="delno">Cancel</button></div></div>':'')+(ui.amtEdit===m.id?'<div class="notice" style="margin-bottom:8px"><b>Correct '+esc(m.name)+'\'s amount</b><p class="small muted" style="margin:6px 0">Now: <b>'+inS(msc,function(){return naira(amt(m))})+'</b> '+(msc==='m'?'every month':'every 10 days')+'. Choose the right amount. Old payments stay as they are.</p><div class="field"><label for="am-new">Right amount</label><select id="am-new">'+inS(msc,function(){return amountOptions().map(function(a){return '<option value="'+a+'"'+(a===amt(m)?' selected':'')+'>'+naira(a)+' (receives '+naira(receiveFor(a))+')</option>'}).join('')})+'</select></div><div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn sm" data-act="amtsave" data-id="'+m.id+'">Save amount</button><button class="btn ghost sm" data-act="amtno">Cancel</button></div></div>':'');
-    }).join('')+'</div>':'<p class="empty">No '+(mOn()?schName(msc)+' ':'')+'members yet. Share the link so people can register.</p>')+'</div>';
+    }).join('')+'</div>':(mq?'<p class="empty">Nobody matches "'+esc(ui.mq)+'".</p>':'<p class="empty">No '+(mOn()?schName(msc)+' ':'')+'members yet. Share the link so people can register.</p>'))+'</div>';
   }
   if(ui.atab==='messages'){
     if(ui.thread&&memberById(ui.thread)){
@@ -1119,7 +1131,7 @@ function markRead(role,mid){
   var ch=false;db.messages.forEach(function(m){if(m.mid===mid&&m.from!==role&&!m.read){m.read=true;ch=true}});
   if(ch)save();
 }
-document.addEventListener('input',function(e){if(e.target.id==='msg')ui.draft=e.target.value;if(e.target.id==='ask')ui.gdraft=e.target.value;if(e.target.id==='p-amt')payHint()});
+document.addEventListener('input',function(e){if(e.target.id==='msg')ui.draft=e.target.value;if(e.target.id==='ask')ui.gdraft=e.target.value;if(e.target.id==='m-q'){ui.mq=e.target.value;var cp=e.target.selectionStart;render();var qq=document.getElementById('m-q');if(qq){qq.focus();try{qq.setSelectionRange(cp,cp)}catch(x){}}}if(e.target.id==='p-amt')payHint()});
 document.addEventListener('change',function(e){if(e.target.id==='p-due'){var m0=me();if(m0){inS(memberSc(m0),function(){var r0=amt(m0)-paidSum(m0.id,e.target.value,false);$('#p-amt').value=r0>0?r0:amt(m0)})}payHint()}
   if(e.target.id==='audioFile'&&e.target.files[0]){blobToMsg(e.target.files[0]);e.target.value=''}});
 var deferredInstall=null;
@@ -1175,6 +1187,7 @@ document.addEventListener('click',function(e){
   else if(a==='gspeak'){var gm=(ui.gmsgs||[])[+v];if(gm)gSpeak(gm.t);else gSpeak(document.querySelector('#gthread .b').innerText)}
   else if(a==='gmic'){gMic()}
   else if(a==='closechat'){ui.chat=false;render()}
+  else if(a==='mqclear'){ui.mq='';render()}
   else if(a==='amtedit'){ui.amtEdit=id;render()}
   else if(a==='amtno'){ui.amtEdit='';render()}
   else if(a==='amtsave'){var am=memberById(id),sel=$('#am-new'),nv=sel?parseInt(sel.value,10):0,asc=curAdminSc();
