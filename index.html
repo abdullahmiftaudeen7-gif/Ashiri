@@ -289,6 +289,7 @@ function SSof(sc){return sc==='m'?db.settings.m:db.settings}
 function SS(){return SSof(SC)}
 function mOn(){var M=db.settings.m;return !!(M&&(M.on||M.used))}
 function mOpen(){return !!(db.settings.m&&db.settings.m.on)}
+function dOpen(){return db.settings.dClosed!==true}
 function joined(m,sc){return sc==='m'?(mOn()&&(m.mamount||0)>0):(m.amount||0)>0}
 function amt(m){return (SC==='m'?m.mamount:m.amount)||0}
 function jd(m){return (SC==='m'?m.mjoined:m.djoined)||m.created}
@@ -359,8 +360,8 @@ function validDue(str){
   var y=+str.slice(0,4),m=+str.slice(5,7),d=+str.slice(8),last=new Date(Date.UTC(y,m,0)).getUTCDate();
   return d===10||d===20||d===Math.min(30,last);
 }
-function cyclesFor(m){var rd=dnOf(jd(m));return allCycles().filter(function(k){return keyDn(k)>=rd})}
-function fullCyclesFor(m){var rd=dnOf(jd(m));return cycleKeys(true).filter(function(k){return keyDn(k)>=rd})}
+function cyclesFor(m){return allCycles().slice()}
+function fullCyclesFor(m){return cycleKeys(true)}
 function payDue(p){
   if(p.due)return p.due;var cs=allCycles(),dn=dnOf(p.at),pick=cs[0];
   cs.forEach(function(k){if(keyDn(k)<=dn)pick=k});return pick;
@@ -423,7 +424,7 @@ function scheduleCard(m){
 }
 function aheadKeys(m,withPaidOnly){
   var base=cyclesFor(m),last=base.length?keyDn(base[base.length-1]):0;
-  var fut=roundKeys().filter(function(k){return keyDn(k)>last&&keyDn(k)>=dnOf(jd(m))});
+  var fut=roundKeys().filter(function(k){return keyDn(k)>last});
   return withPaidOnly?fut.filter(function(k){return paidSum(m.id,k,false)>0}):fut.slice(0,5);
 }
 function allocPay(m,sc,amount,sel){
@@ -468,7 +469,7 @@ function roundsGrid(m){
   var ks=roundKeys(),t=dnOf(Date.now()),cur=curRound();
   return '<div class="rchips" aria-label="All contributions">'+ks.map(function(k,i){
     var c='n';
-    if(m){if(keyDn(k)>=dnOf(jd(m))&&keyDn(k)<=t){var st=cycleState(m.id,k);c=st.d==='g'?'g':st.d==='y'?'y':st.d==='r'?'r':st.c==='pending'?'p':'n'}}
+    if(m){if(keyDn(k)<=t){var st=cycleState(m.id,k);c=st.d==='g'?'g':st.d==='y'?'y':st.d==='r'?'r':st.c==='pending'?'p':'n'}}
     else c=keyDn(k)<t?'past':'n';
     return '<span class="rc '+c+(i+1===cur?' cur':'')+'" title="#'+(i+1)+' · '+dueLabel(k)+'">'+(i+1)+'</span>'}).join('')+'</div>';
 }
@@ -594,7 +595,7 @@ function takenFor(m){var s=takenPositions();mSpins(m).forEach(function(x){s[x.po
 function wheelNumbers(){var ss=SS(),b={};(ss.blocked||[]).forEach(function(x){b[x]=1});var out=[];for(var i=1;i<=ss.slots;i++)if(!b[i])out.push(i);return out}
 function payoutText(pos){var p=(SS().payouts||{})[pos]||{},a=[];if(p.amt)a.push('Receives <b>'+naira(p.amt)+'</b>');if(p.ppl>1)a.push('shared by '+p.ppl+' people');return a.length?a.join(' · '):'<span class="muted">Amount not set yet</span>'}
 function posList(sp){return '<div class="list">'+sp.map(function(x){return '<div class="item"><div><b>Number '+x.pos+'</b><br><span class="small muted">Spun '+fmt(x.at)+'</span>'+((me()&&onHold(me()))?'<br><span class="pill red">Receiving on hold</span>':'')+'</div><div style="text-align:right;max-width:58%" class="small">'+payoutText(x.pos)+'</div></div>'}).join('')+'</div>'}
-function pubSettings(){var s=db.settings;return{group:s.group,opayName:s.opayName,opayNumber:s.opayNumber,slots:s.slots,blocked:s.blocked||[],payouts:s.payouts||{},start:s.start,end:endKey(),rounds:+s.rounds||31,unitPayout:s.unitPayout||150000,payGap:payGap(),cycle:s.cycle,spinOpen:!!s.spinOpen,plans:s.plans||[],m:(function(){var M=s.m||mDefaults();return{on:!!M.on,used:!!(M.used||M.on),start:M.start,rounds:+M.rounds||12,slots:+M.slots||12,blocked:M.blocked||[],payouts:M.payouts||{},unitPayout:+M.unitPayout||150000,payDay:(+M.payDay>=1&&+M.payDay<=28)?+M.payDay:2,spinOpen:!!M.spinOpen,plans:M.plans||[]}})(),v2:1}}
+function pubSettings(){var s=db.settings;return{group:s.group,opayName:s.opayName,opayNumber:s.opayNumber,slots:s.slots,blocked:s.blocked||[],payouts:s.payouts||{},start:s.start,end:endKey(),rounds:+s.rounds||31,unitPayout:s.unitPayout||150000,payGap:payGap(),cycle:s.cycle,spinOpen:!!s.spinOpen,dClosed:!!s.dClosed,plans:s.plans||[],m:(function(){var M=s.m||mDefaults();return{on:!!M.on,used:!!(M.used||M.on),start:M.start,rounds:+M.rounds||12,slots:+M.slots||12,blocked:M.blocked||[],payouts:M.payouts||{},unitPayout:+M.unitPayout||150000,payDay:(+M.payDay>=1&&+M.payDay<=28)?+M.payDay:2,spinOpen:!!M.spinOpen,plans:M.plans||[]}})(),v2:1}}
 function pushSettings(){if(!CLOUD){save();return Promise.resolve()}return fs.doc('settings/main').set(pubSettings()).catch(function(){toast('Could not save. Check your internet.')})}
 function updMember(id,patch){
   if(CLOUD){fs.collection('members').doc(id).update(patch).catch(function(){toast('Could not save. Check your internet.')});return}
@@ -682,8 +683,9 @@ function topbar(){
   return '<div class="top"><div class="brand"><span class="mark">'+ICON.logo+'</span><b>'+brandName(db.settings.group)+'</b></div><button class="btn ghost sm" data-act="logout">Log out ('+who+')</button></div>';
 }
 function regAmounts(){
-  var on=mOpen();
-  function blk(sc,id,cb){return inS(sc,function(){return '<div class="field">'+(on?'<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="'+cb+'" name="'+cb+'"'+(sc==='d'?' checked':'')+' style="width:22px;min-height:22px"><span><b>'+(sc==='m'?'Monthly contribution':'10-day contribution')+'</b> <span class="small muted">'+(sc==='m'?'once a month, on the 30th':'10th, 20th and 30th')+'</span></span></label>':'<label for="'+id+'">Amount you will contribute</label>')+'<select id="'+id+'" name="'+(sc==='m'?'mamt':'amt')+'">'+amountOptions().map(function(a){return '<option value="'+a+'">'+naira(a)+' · you receive '+naira(receiveFor(a))+'</option>'}).join('')+'</select><span class="small muted">'+(on?'':'Starts at ₦5,000 and goes up by ₦5,000.')+'</span></div>'})}
+  var on=mOpen()&&dOpen(),onlyM=mOpen()&&!dOpen();
+  function blk(sc,id,cb){return inS(sc,function(){return '<div class="field">'+(onlyM?'<label for="'+id+'">Monthly contribution amount <span class="small muted">(once a month, on the 30th)</span></label>':on?'<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="'+cb+'" name="'+cb+'"'+(sc==='d'?' checked':'')+' style="width:22px;min-height:22px"><span><b>'+(sc==='m'?'Monthly contribution':'10-day contribution')+'</b> <span class="small muted">'+(sc==='m'?'once a month, on the 30th':'10th, 20th and 30th')+'</span></span></label>':'<label for="'+id+'">Amount you will contribute</label>')+'<select id="'+id+'" name="'+(sc==='m'?'mamt':'amt')+'">'+amountOptions().map(function(a){return '<option value="'+a+'">'+naira(a)+' · you receive '+naira(receiveFor(a))+'</option>'}).join('')+'</select><span class="small muted">'+(on?'':'Starts at ₦5,000 and goes up by ₦5,000.')+'</span></div>'})}
+  if(onlyM)return blk('m','r-mamt','jm');
   return blk('d','r-amt','jd')+(on?blk('m','r-mamt','jm')+'<p class="small muted">You can join one or both. Each has its own amount, its own number and its own payout.</p>':'');
 }
 function authView(){
@@ -693,7 +695,9 @@ function authView(){
   h+=installCard();h+=noticeBoard();h+=inS('d',function(){return periodCard()+receiveCard()})+(mOpen()?inS('m',function(){return periodCard()+receiveCard()}):'');
   h+='<div class="seg"><button data-act="auth" data-v="register" class="'+(ui.auth==='register'?'on':'')+'">Register</button><button data-act="auth" data-v="login" class="'+(ui.auth==='login'?'on':'')+'">Log in</button></div>';
   if(ui.err)h+='<div class="err" role="alert">'+esc(ui.err)+'</div>';
-  if(ui.auth==='register'){
+  if(ui.auth==='register'&&!dOpen()&&!mOpen()){
+    h+='<div class="card" style="text-align:center"><h3>Registration is closed</h3><p class="muted">We are not accepting new members now. If you already registered, tap Log in. For any question, contact the admin.</p></div>';
+  }else if(ui.auth==='register'){
     h+='<form class="card" data-form="register" autocomplete="on"><div class="field"><label for="r-name">Full name</label><input id="r-name" name="name" required autocomplete="name"></div>'
      +'<div class="field"><label for="r-loc">Location (state)</label><input id="r-loc" name="loc" list="states" required autocomplete="address-level1" placeholder="e.g. Lagos"><datalist id="states">'+STATES.map(function(x){return '<option value="'+x+'">'}).join('')+'</datalist></div>'
      +'<div class="field"><label for="r-phone">Phone number</label><input id="r-phone" name="phone" type="tel" inputmode="tel" required autocomplete="tel" placeholder="08012345678"></div>'
@@ -879,7 +883,7 @@ function schSwitch(m){if(!(joined(m,'d')&&joined(m,'m')))return '';var c=memberS
 function membersSwitch(c){if(!mOn())return '';var x=curAdminSc();return '<div class="seg"><button data-act="ascpick" data-v="d" class="'+(x==='d'?'on':'')+'">10-day ('+c.d+')</button><button data-act="ascpick" data-v="m" class="'+(x==='m'?'on':'')+'">Monthly ('+c.m+')</button></div>'}
 function ascSwitch(){if(!mOn())return '';var c=curAdminSc();return '<div class="seg"><button data-act="ascpick" data-v="d" class="'+(c==='d'?'on':'')+'">10-day</button><button data-act="ascpick" data-v="m" class="'+(c==='m'?'on':'')+'">Monthly</button></div>'}
 function joinCard(m){
-  var sc=(mOpen()&&!joined(m,'m'))?'m':(!joined(m,'d')?'d':'');if(!sc)return '';
+  var sc=(mOpen()&&!joined(m,'m'))?'m':((!joined(m,'d')&&dOpen())?'d':'');if(!sc)return '';
   return inS(sc,function(){return '<form class="card" data-form="join" data-sch="'+sc+'"><h3>Join the '+schName(sc)+' contribution too</h3><p class="muted small">'+collectTxt()+' It has its own numbers and its own payout.</p><div class="field"><label for="j-amt">Amount you will contribute</label><select id="j-amt">'+amountOptions().map(function(a){return '<option value="'+a+'">'+naira(a)+' · you receive '+naira(receiveFor(a))+'</option>'}).join('')+'</select></div><button class="btn" type="submit">Join '+schName(sc)+'</button></form>'});
 }
 function memberShell(m){
@@ -902,7 +906,7 @@ function memberSchemes(m){
 function monthlySettingsHTML(){
   var M=db.settings.m;
   return '<div class="card" style="background:var(--soft);box-shadow:none"><h3>Monthly contribution</h3><p class="small muted">A second contribution, collected once a month on the 30th (last day in February). It has its own numbers, payouts and spin.</p>'
-   +'<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="sm-on" style="width:22px;min-height:22px"'+(M.on?' checked':'')+'><b>Accept new members for the monthly contribution</b></label><p class="small muted">Turning this off only closes new sign-ups. Members who already joined the monthly contribution keep it, and everything for them continues as normal.</p>'
+   +'<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="sm-on" style="width:22px;min-height:22px"'+(M.on?' checked':'')+'><b>Accept new members for the monthly contribution</b></label><p class="small muted">Untick this to close monthly sign-ups. Members who already joined keep it, and everything for them continues as normal. Everyone who joins starts from the monthly start date below, even if they join later.</p>'
    +'<div class="field"><label for="sm-start">Monthly starts (first collection: the 30th of a month)</label><input id="sm-start" type="date" value="'+esc(M.start)+'"></div>'
    +'<div class="field"><label for="sm-end">Monthly ends (last collection: the 30th of a month)</label><input id="sm-end" type="date" value="'+esc(inS('m',endKey))+'"><span class="small muted">This gives '+(+M.rounds||12)+' monthly contributions from the start date to the end date.</span></div>'
    +'<div class="field"><label for="sm-payday">Monthly payout day (of the month after collection)</label><input id="sm-payday" type="number" min="1" max="28" value="'+payDayM()+'"><span class="small muted">2 means: collected on the 30th, paid on the 2nd of the next month. Members see this date.</span></div>'
@@ -980,7 +984,7 @@ function adminShell(){
   if(ui.atab==='tracker'){
     var cs=allCycles().slice(-6);
     h+='<div class="card"><h2>Payment tracker</h2>'+legendHTML()+(db.members.length?'<div class="trk"><table><thead><tr><th>Member</th>'+cs.map(function(k){return '<th>#'+roundNo(k)+'<br><span class="small muted">'+dueLabel(k).replace(/ \d{4}$/,'')+'</span></th>'}).join('')+'</tr></thead><tbody>'
-     +db.members.filter(function(mb){return joined(mb,SC)}).map(function(mb){var rd=dnOf(jd(mb));return '<tr><td><b>'+esc(mb.name)+'</b>'+(onHold(mb)?'<br><span class="pill red">On hold</span>':'')+'</td>'+cs.map(function(k){
+     +db.members.filter(function(mb){return joined(mb,SC)}).map(function(mb){var rd=0;return '<tr><td><b>'+esc(mb.name)+'</b>'+(onHold(mb)?'<br><span class="pill red">On hold</span>':'')+'</td>'+cs.map(function(k){
         if(keyDn(k)<rd)return '<td class="muted">-</td>';var s=cycleState(mb.id,k);
         return '<td><div><i class="dotc '+s.d+'"></i><span class="small muted">'+esc(s.paid?s.t:(s.d==='n'?'':s.t))+'</span></div></td>'}).join('')+'</tr>'}).join('')
      +'</tbody></table></div>':'<p class="empty">No members yet.</p>')+'</div>';
@@ -994,6 +998,7 @@ function adminShell(){
      +'<div class="field"><label for="s-slots">Number of positions on the wheel</label><input id="s-slots" type="number" min="2" max="100" value="'+s.slots+'" required></div>'
      +'<div class="field"><label for="s-block">Numbers the wheel must never land on</label><input id="s-block" placeholder="Example: 13, 7" value="'+esc((s.blocked||[]).join(', '))+'"><span class="small muted">Separate with commas. These numbers are removed from the wheel.</span></div>'
      +'<div class="field"><label for="s-cycle">Payout cycle</label><select id="s-cycle">'+['Every 10 days'].map(function(c){return '<option'+(c===s.cycle?' selected':'')+'>'+c+'</option>'}).join('')+'</select></div>'
+     +'<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="s-don" style="width:22px;min-height:22px"'+(dOpen()?' checked':'')+'><b>Accept new members for the 10-day contribution</b></label><p class="small muted">Untick this to close 10-day sign-ups. Members who already joined keep everything. Everyone who joins starts from the contribution start date below, even if they join later.</p>'
      +'<div class="field"><label for="s-start">Contribution starts (first collection date: a 10th, 20th or 30th)</label><input id="s-start" type="date" value="'+esc(s.start)+'" required></div>'
      +'<div class="field"><label for="s-end">Contribution ends (last collection date: a 10th, 20th or 30th)</label><input id="s-end" type="date" value="'+esc(endKey())+'" required><span class="small muted">This gives '+(+s.rounds||31)+' contributions from the start date to the end date.</span></div>'
      +'<div class="field"><label for="s-gap">Days between each collection and its payout</label><input id="s-gap" type="number" min="0" max="20" value="'+payGap()+'" required><span class="small muted">5 means: collected on the 10th, paid on the 15th. Collected on the 20th, paid on the 25th. Collected on the 30th, paid on the 5th. Members see these dates.</span></div>'
@@ -1226,7 +1231,8 @@ document.addEventListener('submit',function(e){
     if(!/^\d{10}$/.test(acno)){ui.err='Account number must be 10 digits.';render();return}
     if(!g('bank')||!g('acname')){ui.err='Choose your bank and enter the account name.';render();return}
     var prof={name:g('name'),location:g('loc'),phone:phone,amount:0,mamount:0,payout:{bank:g('bank'),number:acno,name:g('acname')}};
-    var jdE=f.elements['jd'],jmE=f.elements['jm'],wantD=!jdE||jdE.checked,wantM=!!(jmE&&jmE.checked);
+    var jdE=f.elements['jd'],jmE=f.elements['jm'],wantD=dOpen()&&(!jdE||jdE.checked),wantM=mOpen()&&(jmE?jmE.checked:!dOpen());
+    if(!dOpen()&&!mOpen()){ui.err='Registration is closed.';render();return}
     if(!wantD&&!wantM){ui.err='Choose at least one contribution to join.';render();return}
     prof.amount=wantD?Number(g('amt')):0;prof.mamount=wantM?Number(g('mamt')):0;
     if(CLOUD){
@@ -1349,7 +1355,7 @@ document.addEventListener('submit',function(e){
     if(mchk){toast(mchk);return}
     M.plans=mpr.plans;M.on=mon;if(mon)M.used=true;M.start=mst;M.rounds=mr;M.slots=msl;M.blocked=mbl;M.unitPayout=mu;
     var gp=parseInt($('#s-gap').value,10);s.payGap=isNaN(gp)?5:Math.max(0,Math.min(20,gp));var pd=parseInt($('#sm-payday').value,10);M.payDay=(pd>=1&&pd<=28)?pd:2;
-    s.blocked=bl;s.plans=pr.plans;
+    s.blocked=bl;s.plans=pr.plans;s.dClosed=!$('#s-don').checked;
     s.group=$('#s-group').value.trim();s.opayName=$('#s-on').value.trim();s.opayNumber=$('#s-num').value.trim();s.slots=slots;s.cycle=$('#s-cycle').value;s.start=stv;s.rounds=rv;s.end=endKey();s.unitPayout=unitv;
     if(!CLOUD)s.adminPin=$('#s-pin').value.trim()||s.adminPin;
     pushSettings();render();toast('Settings saved');
