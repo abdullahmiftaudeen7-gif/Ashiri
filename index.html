@@ -549,6 +549,30 @@ function removeMember(id){
   }
   db.members=db.members.filter(function(x){return x.id!==id});save();render();toast(mm.name+' removed');
 }
+/* Put each member's payments in order: the oldest unfinished contribution is filled first. */
+function rearrangePlan(){
+  var ch=[];
+  ['d','m'].forEach(function(sc){if(sc==='m'&&!mOn())return;inS(sc,function(){
+    var ks=cycleKeys(true);
+    db.members.forEach(function(m){
+      if(!joined(m,sc))return;var need=amt(m);if(!need)return;
+      var ps=db.payments.filter(function(p){return p.mid===m.id&&scOf(p)===sc&&p.status!=='rejected'}).sort(function(a,b){return a.at-b.at}),tot={};
+      ps.forEach(function(p){
+        var cur=payDue(p),tgt=null,i;
+        for(i=0;i<ks.length;i++){if((tot[ks[i]]||0)<need){tgt=ks[i];break}}
+        if(!tgt||p.amount-(need-(tot[tgt]||0))>=need)tgt=cur;
+        tot[tgt]=(tot[tgt]||0)+p.amount;
+        if(tgt!==cur)ch.push({p:p,sc:sc,m:m,from:cur,to:tgt,from_l:cLabel(cur),to_l:cLabel(tgt)});
+      });
+    });
+  })});
+  return ch;
+}
+function rearrangeCard(){
+  var pl=rearrangePlan();
+  if(!pl.length)return '<div class="card"><h3>Payments in order</h3><p class="muted small" style="margin:0">Every payment is on the right contribution. Nothing to arrange.</p></div>';
+  return '<div class="card" style="border-color:var(--warn)"><h3>Payments out of order</h3><p class="small muted">'+pl.length+' payment(s) are on a later contribution while an earlier one is not complete. Tap the button to move each payment to the oldest unfinished contribution. Amounts and confirmations do not change.</p><ul class="small" style="margin:6px 0 10px;padding-left:18px">'+pl.slice(0,8).map(function(x){return '<li>'+esc(x.m.name)+': '+naira(x.p.amount)+' from '+esc(x.from_l)+' to '+esc(x.to_l)+'</li>'}).join('')+(pl.length>8?'<li>and '+(pl.length-8)+' more</li>':'')+'</ul><button class="btn" data-act="rearrange">Put '+pl.length+' payment(s) in order</button></div>';
+}
 function moneyCard(){
   var inn={d:0,m:0},out={d:0,m:0},owe={d:0,m:0};
   db.payments.forEach(function(p){if(p.status==='confirmed')inn[scOf(p)==='m'?'m':'d']+=p.amount||0});
@@ -592,6 +616,7 @@ function capOf(pos){var p=(SS().payouts||{})[pos];return Math.max(1,(p&&p.ppl)||
 function holders(){if(CLOUD){var hc={},src=(SC==='m'?db.mspots:db.spots)||{};Object.keys(src).forEach(function(k){if((src[k]||[]).length)hc[k]=src[k]});return hc}var h={};db.members.forEach(function(m){mSpins(m).forEach(function(x){(h[x.pos]=h[x.pos]||[]).push(m.id)})});return h}
 function takenPositions(){var h=holders(),s={};Object.keys(h).forEach(function(k){if(h[k].length>=capOf(+k))s[k]=true});return s}
 function takenFor(m){var s=takenPositions();mSpins(m).forEach(function(x){s[x.pos]=true});return s}
+function wheelAll(){var ss=SS(),out=[];for(var i=1;i<=ss.slots;i++)out.push(i);return out}
 function wheelNumbers(){var ss=SS(),b={};(ss.blocked||[]).forEach(function(x){b[x]=1});var out=[];for(var i=1;i<=ss.slots;i++)if(!b[i])out.push(i);return out}
 function payoutText(pos){var p=(SS().payouts||{})[pos]||{},a=[];if(p.amt)a.push('Receives <b>'+naira(p.amt)+'</b>');if(p.ppl>1)a.push('shared by '+p.ppl+' people');return a.length?a.join(' · '):'<span class="muted">Amount not set yet</span>'}
 function posList(sp){return '<div class="list">'+sp.map(function(x){return '<div class="item"><div><b>Number '+x.pos+'</b><br><span class="small muted">Spun '+fmt(x.at)+'</span>'+((me()&&onHold(me()))?'<br><span class="pill red">Receiving on hold</span>':'')+'</div><div style="text-align:right;max-width:58%" class="small">'+payoutText(x.pos)+'</div></div>'}).join('')+'</div>'}
@@ -931,6 +956,7 @@ function adminShell(){
   }
   if(ui.atab==='payments'){
     var ps=db.payments.slice().sort(function(a,b){return (a.status==='pending'?0:1)-(b.status==='pending'?0:1)||b.at-a.at});
+    h+=rearrangeCard();
     h+='<div class="card"><h2>Payments</h2>'+(ps.length?'<div class="list">'+ps.map(function(p){
       var m=memberById(p.mid)||{name:'Removed',phone:''};
       var sib=p.status==='pending'?db.payments.filter(function(x){return x.status==='pending'&&x.mid===p.mid&&x.at===p.at}):[];
@@ -996,7 +1022,7 @@ function adminShell(){
      +'<div class="field"><label for="s-on">Opay account name</label><input id="s-on" value="'+esc(s.opayName)+'" required></div>'
      +'<div class="field"><label for="s-num">Opay account number</label><input id="s-num" inputmode="numeric" value="'+esc(s.opayNumber)+'" required></div>'
      +'<div class="field"><label for="s-slots">Number of positions on the wheel</label><input id="s-slots" type="number" min="2" max="100" value="'+s.slots+'" required></div>'
-     +'<div class="field"><label for="s-block">Numbers the wheel must never land on</label><input id="s-block" placeholder="Example: 13, 7" value="'+esc((s.blocked||[]).join(', '))+'"><span class="small muted">Separate with commas. These numbers are removed from the wheel.</span></div>'
+     +'<div class="field"><label for="s-block">Numbers the wheel must never land on</label><input id="s-block" placeholder="Example: 13, 7" value="'+esc((s.blocked||[]).join(', '))+'"><span class="small muted">Separate with commas. These numbers still show on the wheel, but it will never stop on them.</span></div>'
      +'<div class="field"><label for="s-cycle">Payout cycle</label><select id="s-cycle">'+['Every 10 days'].map(function(c){return '<option'+(c===s.cycle?' selected':'')+'>'+c+'</option>'}).join('')+'</select></div>'
      +'<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="s-don" style="width:22px;min-height:22px"'+(dOpen()?' checked':'')+'><b>Accept new members for the 10-day contribution</b></label><p class="small muted">Untick this to close 10-day sign-ups. Members who already joined keep everything. Everyone who joins starts from the contribution start date below, even if they join later.</p>'
      +'<div class="field"><label for="s-start">Contribution starts (first collection date: a 10th, 20th or 30th)</label><input id="s-start" type="date" value="'+esc(s.start)+'" required></div>'
@@ -1016,7 +1042,7 @@ function adminShell(){
 /* ---------- wheel ---------- */
 function drawWheel(){
   var cv=$('#wheel');if(!cv)return;
-  var nums=wheelNumbers(),n=nums.length,tk=(me()?takenFor(me()):takenPositions()),c=cv.getContext('2d'),S=cv.width,r=S/2;
+  var nums=wheelAll(),n=nums.length,tk=(me()?takenFor(me()):takenPositions()),c=cv.getContext('2d'),S=cv.width,r=S/2;
   var cs=getComputedStyle(document.documentElement),g=function(k){return cs.getPropertyValue(k).trim()||'#888'};
   var A=g('--wheel-a'),B=g('--wheel-b'),T=g('--wheel-taken'),X=g('--wheel-text'),XT=g('--wheel-text-taken');
   c.clearRect(0,0,S,S);var seg=2*Math.PI/n;
@@ -1052,7 +1078,7 @@ function doSpin(){var m=me();if(m)inS(memberSc(m),doSpin0)}
 function doSpin0(){var sc=SC;
   var m=me();if(!m||ui.spinning||spinsLeft(m)<1)return;
   if(!SS().spinOpen){toast('Spinning is not open yet.');return}
-  var nums=wheelNumbers(),tk=takenFor(m),free=nums.filter(function(x){return !tk[x]});
+  var elig=wheelNumbers(),tk=takenFor(m),free=elig.filter(function(x){return !tk[x]}),nums=wheelAll();
   if(!free.length){toast('All numbers are taken.');return}
   var pos=free[rand(free.length)],n=nums.length,seg=360/n,k=nums.indexOf(pos);
   var jitter=(Math.random()-.5)*seg*.6,theta=360*(5+rand(3))-(k+.5)*seg+jitter;
@@ -1192,6 +1218,10 @@ document.addEventListener('click',function(e){
   else if(a==='gspeak'){var gm=(ui.gmsgs||[])[+v];if(gm)gSpeak(gm.t);else gSpeak(document.querySelector('#gthread .b').innerText)}
   else if(a==='gmic'){gMic()}
   else if(a==='closechat'){ui.chat=false;render()}
+  else if(a==='rearrange'){var pl2=rearrangePlan();
+    if(!pl2.length){toast('Nothing to arrange');render()}
+    else if(CLOUD){var bt2=fs.batch(),n2=0,ps2=[];pl2.forEach(function(x){bt2.update(fs.collection('payments').doc(x.p.id),{due:x.to});n2++;if(n2>=450){ps2.push(bt2.commit());bt2=fs.batch();n2=0}});if(n2)ps2.push(bt2.commit());Promise.all(ps2).then(function(){toast(pl2.length+' payment(s) put in order')},function(){toast('Could not save. Check your internet.')})}
+    else{pl2.forEach(function(x){x.p.due=x.to});save();render();toast(pl2.length+' payment(s) put in order')}}
   else if(a==='mqclear'){ui.mq='';render()}
   else if(a==='amtedit'){ui.amtEdit=id;render()}
   else if(a==='amtno'){ui.amtEdit='';render()}
