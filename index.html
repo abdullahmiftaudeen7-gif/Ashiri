@@ -584,6 +584,15 @@ function moneyCard(){
   if(mOn()){h+=box('m','Monthly contribution money');h+='<div class="card"><h3>Both together</h3><div class="grid2">'+st('Money in (confirmed)',inn.d+inn.m)+st('Money out (paid out)',out.d+out.m)+st('Money in hand',inn.d+inn.m-out.d-out.m)+st('Still to pay out',owe.d+owe.m)+'</div></div>'}
   return h;
 }
+function manualNumCard(){
+  var sc=SC,ms=db.members.filter(function(m){return joined(m,sc)&&spinsLeft(m)>0});
+  var tk=takenPositions(),free=wheelAll().filter(function(x){return !tk[x]});
+  var h='<form class="card" data-form="manualnum"><h2>Give a number by hand</h2><p class="muted small">Use this for a member who should not spin. Pick the member and the number. It then shows in the list below like a spun number, and you pay it the same way. It uses one of the member\'s spins.</p>';
+  if(!ms.length||!free.length)return h+'<p class="empty">'+(!ms.length?'No member has a spin left.':'All numbers are taken.')+'</p></form>';
+  h+='<div class="field"><label for="mn-m">Member</label><select id="mn-m">'+ms.map(function(m){return '<option value="'+m.id+'">'+esc(m.name)+' · '+spinsLeft(m)+' spin(s) left</option>'}).join('')+'</select></div>'
+   +'<div class="field"><label for="mn-n">Number</label><select id="mn-n">'+free.map(function(x){return '<option value="'+x+'">Number '+x+'</option>'}).join('')+'</select></div><button class="btn" type="submit">Give this number</button></form>';
+  return h;
+}
 function paidOutTab(){
   var rows=payoutRows(),ent=0,paid=0;rows.forEach(function(r){ent+=r.ent;paid+=r.paid});
   var h='<div class="grid2"><div class="stat"><span class="label">To pay out (spun numbers)</span><b class="big" style="font-size:22px">'+naira(ent)+'</b></div><div class="stat"><span class="label">Paid out</span><b class="big" style="font-size:22px">'+naira(totalPaidOut())+'</b></div><div class="stat"><span class="label">Balance</span><b class="big" style="font-size:22px">'+naira(Math.max(0,ent-paid))+'</b></div><div class="stat"><span class="label">Due now</span><b class="big">'+rows.filter(function(r){return r.st==='due'||(r.st==='part'&&r.due&&keyDn(r.due)<=dnOf(Date.now()))}).length+'</b></div></div>';
@@ -591,10 +600,11 @@ function paidOutTab(){
   h+='<form class="card" data-form="paidout"><h2>Record a payout</h2><p class="muted small">Use this after you have sent money to a member. You can record part payments many times until the full amount is collected.</p>'
    +(open.length?'<div class="field"><label for="po-pick">Member and number</label><select id="po-pick">'+open.map(function(r){var v=r.m.id+'|'+r.pos+'|'+r.sc;return '<option value="'+v+'"'+(ui.payPick===v?' selected':'')+'>'+esc(r.m.name)+' · '+(mOn()?schName(r.sc)+' · ':'')+'Number '+r.pos+(r.due?' · '+dueLabel(r.due):'')+' · '+naira(r.left)+' left'+(r.hold?' · ON HOLD':'')+'</option>'}).join('')+'</select></div>'
    +'<div class="field"><label for="po-amt">Amount paid (₦)</label><input id="po-amt" inputmode="numeric" required></div><div class="field"><label for="po-note">Note (optional)</label><input id="po-note" maxlength="80" placeholder="Example: sent by transfer"></div><button class="btn" type="submit">Record payout</button>':'<p class="empty">No spun numbers waiting to be paid.</p>')+'</form>';
+  h+=manualNumCard();
   h+='<div class="card"><h2>Who collects</h2>'+(rows.length?'<div class="list">'+rows.map(function(r){
     var b=r.m.payout?esc(r.m.payout.bank)+' · '+esc(r.m.payout.number)+' · '+esc(r.m.payout.name):'No bank account added';
     return '<div class="item"><div style="flex:1;min-width:0"><b>'+esc(r.m.name)+'</b> · '+(mOn()?schName(r.sc)+' · ':'')+'Number '+r.pos+(r.hold?' <span class="pill red">On hold</span>':'')+'<br><span class="small muted">'+(r.due?(r.sc==='m'?'Monthly #':'Contribution #')+r.pos+' · '+dueLabel(r.due)+' · Pay on '+dueLabel(r.pay):'After the last contribution')+'<br>'+b+'</span>'+barHTML(r.paid,r.ent)+'<span class="small">'+naira(r.paid)+' of '+naira(r.ent)+(r.left?' · '+naira(r.left)+' left':'')+'</span>'
-     +(r.left?'<div class="row" style="justify-content:flex-start;margin-top:6px"><button class="btn ghost sm" data-act="payfill" data-v="'+r.m.id+'|'+r.pos+'|'+r.sc+'">Record payment</button></div>':'')+'</div><div>'+rowPill(r)+'</div></div>'}).join('')+'</div>':'<p class="empty">Nobody has spun a number yet.</p>')+'</div>';
+     +(r.left?'<div class="row" style="justify-content:flex-start;margin-top:6px"><button class="btn ghost sm" data-act="payfill" data-v="'+r.m.id+'|'+r.pos+'|'+r.sc+'">Record payment</button><button class="btn sm" data-act="payfull" data-v="'+r.m.id+'|'+r.pos+'|'+r.sc+'">Pay in full ('+naira(r.left)+')</button></div>':'')+'</div><div>'+rowPill(r)+'</div></div>'}).join('')+'</div>':'<p class="empty">Nobody has spun a number yet.</p>')+'</div>';
   var hist=(db.payouts||[]).slice().sort(function(a,b){return b.at-a.at});
   h+='<div class="card"><h3>Payout history</h3>'+(hist.length?'<div class="list">'+hist.map(function(x){var m=memberById(x.mid)||{name:'Removed'};return '<div class="item"><div><b>'+esc(m.name)+'</b> · Number '+x.pos+'<br><span class="small muted">'+fmt(x.at)+(x.note?' · '+esc(x.note):'')+'</span></div><div style="text-align:right"><div class="amt">'+naira(x.amount)+'</div><button class="btn bad sm" data-act="delpayout" data-id="'+x.id+'">Undo</button></div></div>'}).join('')+'</div>':'<p class="empty">No payouts recorded yet.</p>')+'</div>';
   return h;
@@ -994,8 +1004,8 @@ function adminShell(){
     var ns=sortedNotices();
     h+='<div class="card"><h3>Posted notices</h3>'+(ns.length?'<div class="list">'+ns.map(function(x){return '<div class="item"><div>'+(x.title?'<b>'+esc(x.title)+'</b><br>':'')+'<span style="white-space:pre-wrap">'+esc(x.text)+'</span><br><span class="small muted">'+fmt(x.at)+'</span></div><button class="btn bad sm" data-act="delnotice" data-id="'+(CLOUD?x.id:x.id)+'">Delete</button></div>'}).join('')+'</div>':'<p class="empty">No notices yet.</p>')+'</div>';
   }
+  if(ui.atab==='payouts'||ui.atab==='tracker'||ui.atab==='paidout'){SC=curAdminSc();h+=ascSwitch()}
   if(ui.atab==='paidout')h+=paidOutTab();
-  if(ui.atab==='payouts'||ui.atab==='tracker'){SC=curAdminSc();h+=ascSwitch()}
   if(ui.atab==='payouts'){
     var sS=SS(),tk2=holders(),bl2={};(sS.blocked||[]).forEach(function(x){bl2[x]=1});
     h+=spinSwitch(SC);
@@ -1193,6 +1203,12 @@ document.addEventListener('click',function(e){
   else if(a==='atab'){ui.atab=v;ui.thread=null;render()}
   else if(a==='fillall'){var fa=$('#fill-a').value,fp=$('#fill-p').value;for(var z=1;z<=SSof(curAdminSc()).slots;z++){var ea=$('#po-a-'+z),ep=$('#po-p-'+z);if(ea&&fa)ea.value=fa.replace(/\D/g,'');if(ep&&fp)ep.value=fp.replace(/\D/g,'')}}
   else if(a==='release'){var rm=memberById(id);if(rm){updMember(rm.id,{released:!rm.released});render()}}
+  else if(a==='payfull'){var pk8=(v||'').split('|'),pr8=payoutRows().filter(function(r){return r.m.id===pk8[0]&&String(r.pos)===pk8[1]&&r.sc===pk8[2]})[0];
+    if(!pr8||pr8.left<1){render();return}
+    if(pr8.hold&&!ui.holdOk){ui.holdOk=true;toast(pr8.m.name+' has red, so payout is on hold. Press Pay in full again to pay anyway.');return}
+    ui.holdOk=false;var po8={mid:pr8.m.id,sch:pr8.sc,pos:pr8.pos,amount:pr8.left,note:'Paid in full'};
+    if(CLOUD){po8.at=ts();fs.collection('payouts').add(po8).then(function(){toast('Payout recorded')},function(){toast('Could not save. Check your internet.')})}
+    else{po8.id=uid();po8.at=Date.now();db.payouts.push(po8);save();render();toast('Payout recorded')}}
   else if(a==='payfill'){ui.payPick=v;ui.holdOk=false;render();var pa=$('#po-amt');if(pa)pa.focus()}
   else if(a==='delpayout'){if(CLOUD){fs.collection('payouts').doc(id).delete().catch(function(){toast('Could not undo.')})}else{db.payouts=db.payouts.filter(function(x){return x.id!==id});save();render()}toast('Payout removed')}
   else if(a==='adminpop'){ui.adminPopSeen=true;render()}
@@ -1335,6 +1351,15 @@ document.addEventListener('submit',function(e){
     var jsc=f.dataset.sch==='m'?'m':'d',jam=Number($('#j-amt').value),mm0=me();if(!mm0||!jam)return;
     updMember(mm0.id,jsc==='m'?{mamount:jam,mjoined:Date.now(),mspins:[]}:{amount:jam,djoined:Date.now(),spins:[]});
     ui.sc=jsc;toast('You have joined the '+schName(jsc)+' contribution.');if(!CLOUD)render();
+  }else if(k==='manualnum'){
+    var mm9=memberById($('#mn-m').value),pos9=parseInt($('#mn-n').value,10),sc9=SC;
+    if(!mm9||!pos9){toast('Pick a member and a number.');return}
+    if(takenPositions()[pos9]){toast('That number was just taken.');return}
+    if(spinsLeft(mm9)<1){toast('That member has no spin left.');return}
+    var fld9=sc9==='m'?'mspins':'spins',sp9=(mm9[fld9]||[]).concat([{pos:pos9,at:Date.now(),by:'admin'}]);
+    if(CLOUD){var bt9=fs.batch();bt9.set(fs.collection(sc9==='m'?'mspots':'spots').doc(String(pos9)),{holders:firebase.firestore.FieldValue.arrayUnion(mm9.id)},{merge:true});var up9={};up9[fld9]=sp9;bt9.update(fs.collection('members').doc(mm9.id),up9);
+      bt9.commit().then(function(){var src9=sc9==='m'?db.mspots:db.spots;src9[pos9]=(src9[pos9]||[]).concat([mm9.id]);mm9[fld9]=sp9;toast('Number '+pos9+' given to '+mm9.name);render()},function(){toast('Could not save. Check your internet.')})}
+    else{mm9[fld9]=sp9;save();render();toast('Number '+pos9+' given to '+mm9.name)}
   }else if(k==='paidout'){
     var pk=($('#po-pick').value||'').split('|'),prow=payoutRows().filter(function(r){return r.m.id===pk[0]&&String(r.pos)===pk[1]&&r.sc===pk[2]})[0];
     var pv=parseInt(($('#po-amt').value||'').replace(/\D/g,''),10)||0;
