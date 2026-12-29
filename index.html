@@ -459,8 +459,7 @@ function payHint0(){
   h.style.color=ps.some(function(x){return x.left>0})?'var(--bad)':'var(--ok)';
 }
 function unitPay(){return SS().unitPayout||150000}
-function numPay(){return SC==='m'?(+SS().numPayout||3000000):0}
-function receiveFor(a){var p=planOf(a);if(SC==='m')return numPay()*(p?p.spins:Math.max(1,Math.floor(a/5000)));return p?p.get:Math.round(a/5000)*unitPay()}
+function receiveFor(a){var p=planOf(a);return p?p.get:Math.round(a/5000)*unitPay()}
 function receiveCard(){
   var pls=SS().plans||[],rows=(pls.length?amountOptions().slice(0,12):[5000,10000,15000,20000,25000,30000]).map(function(a){return '<div class="item"><b>'+naira(a)+'</b><span class="amt">'+naira(receiveFor(a))+'</span></div>'}).join('');
   return '<div class="card"><h3>What you will receive'+(mOn()?' · '+schName(SC):'')+'</h3><div class="row small muted"><span>You contribute</span><span>You receive</span></div><div class="list">'+rows+'</div>'+(pls.length?'':'<p class="small muted">It goes up by '+naira(unitPay())+' for every extra ₦5,000 you contribute.</p>')+'</div>';
@@ -497,7 +496,7 @@ function progressCard(m){
   h+='<div style="display:flex;flex-direction:column;gap:6px"><div class="row"><b>'+'Whole contribution'+'</b><span class="small muted">'+naira(tc)+' of '+naira(exp)+' ('+po+'%)</span></div><div class="bar" role="progressbar" aria-label="Total paid" aria-valuenow="'+po+'" aria-valuemin="0" aria-valuemax="100"><i class="conf" style="width:'+po+'%"></i></div></div>';
   return h+'</div>';
 }
-function entOf(pos,m){var p=(SS().payouts||{})[pos];return (p&&p.amt)||(m?Math.round(receiveFor(amt(m))/allowedSpins(m)):(SC==='m'?numPay():unitPay()))}
+function entOf(pos,m){var p=(SS().payouts||{})[pos];return (p&&p.amt)||(m?Math.round(receiveFor(amt(m))/allowedSpins(m)):unitPay())}
 function payoutsOf(mid){return (db.payouts||[]).filter(function(x){return x.mid===mid&&scOf(x)===SC})}
 function paidOutFor(mid,pos){return payoutsOf(mid).filter(function(x){return pos==null||x.pos===pos}).reduce(function(t,x){return t+(x.amount||0)},0)}
 function totalPaidOut(){return (db.payouts||[]).reduce(function(t,x){return t+(x.amount||0)},0)}
@@ -631,7 +630,7 @@ function wheelAll(){var ss=SS(),out=[];for(var i=1;i<=ss.slots;i++)out.push(i);r
 function wheelNumbers(){var ss=SS(),b={};(ss.blocked||[]).forEach(function(x){b[x]=1});var out=[];for(var i=1;i<=ss.slots;i++)if(!b[i])out.push(i);return out}
 function payoutText(pos){var p=(SS().payouts||{})[pos]||{},a=[];if(p.amt)a.push('Receives <b>'+naira(p.amt)+'</b>');if(p.ppl>1)a.push('shared by '+p.ppl+' people');return a.length?a.join(' · '):'<span class="muted">Amount not set yet</span>'}
 function posList(sp){return '<div class="list">'+sp.map(function(x){return '<div class="item"><div><b>Number '+x.pos+'</b><br><span class="small muted">Spun '+fmt(x.at)+'</span>'+((me()&&onHold(me()))?'<br><span class="pill red">Receiving on hold</span>':'')+'</div><div style="text-align:right;max-width:58%" class="small">'+payoutText(x.pos)+'</div></div>'}).join('')+'</div>'}
-function pubSettings(){var s=db.settings;return{group:s.group,opayName:s.opayName,opayNumber:s.opayNumber,slots:s.slots,blocked:s.blocked||[],payouts:s.payouts||{},start:s.start,end:endKey(),rounds:+s.rounds||31,unitPayout:s.unitPayout||150000,payGap:payGap(),cycle:s.cycle,spinOpen:!!s.spinOpen,dClosed:!!s.dClosed,plans:s.plans||[],m:(function(){var M=s.m||mDefaults();return{on:!!M.on,used:!!(M.used||M.on),start:M.start,rounds:+M.rounds||12,slots:+M.slots||12,blocked:M.blocked||[],payouts:M.payouts||{},unitPayout:+M.unitPayout||150000,numPayout:+M.numPayout||3000000,payDay:(+M.payDay>=1&&+M.payDay<=28)?+M.payDay:2,spinOpen:!!M.spinOpen,plans:M.plans||[]}})(),v2:1}}
+function pubSettings(){var s=db.settings;return{group:s.group,opayName:s.opayName,opayNumber:s.opayNumber,slots:s.slots,blocked:s.blocked||[],payouts:s.payouts||{},start:s.start,end:endKey(),rounds:+s.rounds||31,unitPayout:s.unitPayout||150000,payGap:payGap(),cycle:s.cycle,spinOpen:!!s.spinOpen,dClosed:!!s.dClosed,plans:s.plans||[],m:(function(){var M=s.m||mDefaults();return{on:!!M.on,used:!!(M.used||M.on),start:M.start,rounds:+M.rounds||12,slots:+M.slots||12,blocked:M.blocked||[],payouts:M.payouts||{},unitPayout:+M.unitPayout||150000,opayNumber:M.opayNumber||'7059719986',payDay:(+M.payDay>=1&&+M.payDay<=28)?+M.payDay:2,spinOpen:!!M.spinOpen,plans:M.plans||[]}})(),v2:1}}
 function pushSettings(){if(!CLOUD){save();return Promise.resolve()}return fs.doc('settings/main').set(pubSettings()).catch(function(){toast('Could not save. Check your internet.')})}
 function updMember(id,patch){
   if(CLOUD){fs.collection('members').doc(id).update(patch).catch(function(){toast('Could not save. Check your internet.')});return}
@@ -765,10 +764,11 @@ function adminLoginView(){
   return h;
 }
 function loadingView(msg,out){return '<div class="wrap"><div class="card" style="text-align:center;padding:32px 16px;align-items:center"><b>'+esc(msg)+'</b>'+(out?'<button class="btn ghost sm" data-act="logout">Log out</button>':'')+'</div></div>'}
+function acctNum(){return SC==='m'?((SS().opayNumber)||'7059719986'):db.settings.opayNumber}
 function payBlock(m){
   var s=db.settings;
   if(!s.opayNumber)return '<div class="notice">Payment details are not ready yet. Please send a message to the admin.</div>';
-  return '<div class="acct"><span class="label">Opay account</span><span class="num" id="acctnum">'+esc(s.opayNumber)+'</span><span>'+esc(s.opayName)+'</span></div>'
+  return '<div class="acct"><span class="label">Opay account</span><span class="num" id="acctnum">'+esc(acctNum())+'</span><span>'+esc(s.opayName)+'</span></div>'
    +'<button class="btn ghost sm" data-act="copy" style="align-self:flex-start">Copy account number</button>';
 }
 function homeView(m){
@@ -848,7 +848,7 @@ var GI=[
    if(m)return 'You already have an account. If you want the other contribution (10-day or monthly), look for the "Join" card on your Home page.';
    return 'To join:\n1. Tap Register.\n2. Write your full name, where you live and your phone number.\n3. Choose how much you will pay.\n4. Choose your bank and write your account number and the name on it. This is where we pay you.\n5. Make a secret PIN of 6 numbers.\n6. Tick the box and tap Create my account.'}},
  {k:['how do i pay','how to pay','how can i pay',' pay ','payment','transfer','send money','account number','opay','bank details','where do i pay','i have paid','paid'],a:function(m){
-   var s=db.settings;return 'Send your contribution by bank transfer to this Opay account:\n'+(s.opayNumber||'(the admin has not added it yet)')+'\n'+(s.opayName||'')+'\nThen go to Home, choose the contribution, write the amount you sent and tap "I have paid". The admin will check and confirm it. Always check the account name before you send.'}},
+   var s=db.settings;return 'Send your contribution by bank transfer to this Opay account:\n'+(acctNum()||'(the admin has not added it yet)')+'\n'+(s.opayName||'')+'\nThen go to Home, choose the contribution, write the amount you sent and tap "I have paid". The admin will check and confirm it. Always check the account name before you send.'}},
  {k:['when do i pay','due','date','which day','what day','deadline','10th','20th','30th','schedule','next contribution','collection','when is'],a:function(m){
    var x=gEach(m,function(sc){return (mOn()?schName(sc)+': ':'')+collectTxt()+(m?'\nYour next one: '+gNext():'')});return x}},
  {k:['colour','color','green','yellow','red','late','on time','marked','hold','on hold'],a:function(m){
@@ -948,8 +948,8 @@ function monthlySettingsHTML(){
    +'<div class="field"><label for="sm-payday">Monthly payout day (of the month after collection)</label><input id="sm-payday" type="number" min="1" max="28" value="'+payDayM()+'"><span class="small muted">2 means: collected on the 30th, paid on the 2nd of the next month. Members see this date.</span></div>'
    +'<div class="field"><label for="sm-slots">Number of positions on the monthly wheel</label><input id="sm-slots" type="number" min="2" max="100" value="'+(+M.slots||12)+'"></div>'
    +'<div class="field"><label for="sm-block">Monthly numbers the wheel must never land on</label><input id="sm-block" value="'+esc((M.blocked||[]).join(', '))+'"></div>'
-   +'<div class="field"><label for="sm-np">Monthly payout for each number (₦)</label><input id="sm-np" inputmode="numeric" value="'+esc(M.numPayout||3000000)+'"><span class="small muted">Each monthly number pays this amount. You can still change one number in the Numbers tab.</span></div>'
-   +'<div class="field"><label for="sm-unit">Monthly payout for every ₦5,000 contributed (₦) - old setting, not used</label><input id="sm-unit" inputmode="numeric" value="'+esc(M.unitPayout||150000)+'"></div>'
+   +'<div class="field"><label for="sm-opn">Opay account number for the monthly contribution</label><input id="sm-opn" inputmode="numeric" value="'+esc(M.opayNumber||'7059719986')+'"><span class="small muted">Same Opay name as the 10-day account. Only the number is different.</span></div>'
+   +'<div class="field"><label for="sm-unit">Monthly payout for every ₦5,000 contributed (₦)</label><input id="sm-unit" inputmode="numeric" value="'+esc(M.unitPayout||150000)+'"></div>'
    +'<div class="field"><label for="sm-plans">Monthly contribution plans (optional)</label><textarea id="sm-plans" rows="4" placeholder="200000, 2000000, 1">'+esc(plansText(M.plans))+'</textarea><span class="small muted">One plan per line: amount to pay, amount received, number of spins. Leave empty to use ₦5,000 steps.</span></div></div>';
 }
 function adminShell(){
@@ -1263,7 +1263,7 @@ document.addEventListener('click',function(e){
   else if(a==='msgopen'){var mp=$('#mm-pick');if(mp&&mp.value){ui.thread=mp.value;render()}}
   else if(a==='closethread'){ui.thread=null;render()}
   else if(a==='mic'){toggleRec()}
-  else if(a==='copy'){var n=db.settings.opayNumber;
+  else if(a==='copy'){var n=($('#acctnum')||{}).textContent||db.settings.opayNumber;
     (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(n):Promise.reject()).then(function(){toast('Account number copied')},function(){var el=$('#acctnum');if(el){var r=document.createRange();r.selectNodeContents(el);var s=getSelection();s.removeAllRanges();s.addRange(r)}toast('Number selected. Press and hold to copy.')})}
   else if(a==='paydelask'){ui.payDelAsk=id;render()}
   else if(a==='paydelno'){ui.payDelAsk='';render()}
@@ -1420,7 +1420,7 @@ document.addEventListener('submit',function(e){
     var mbl=[];$('#sm-block').value.split(/[^0-9]+/).forEach(function(x){var v=parseInt(x,10);if(v>=1&&v<=msl&&mbl.indexOf(v)<0)mbl.push(v)});mbl.sort(function(a,b){return a-b});
     var mchk=inS('m',function(){var h2=holders(),ks=Object.keys(h2).map(Number),mx2=ks.length?Math.max.apply(null,ks):0;if(msl<mx2)return 'Some members already hold monthly number '+mx2+'. Reset their spins first.';var c=mbl.filter(function(v){return h2[v]})[0];if(c)return 'Monthly number '+c+' is already taken, so it cannot be blocked.';return ''});
     if(mchk){toast(mchk);return}
-    M.plans=mpr.plans;M.on=mon;if(mon)M.used=true;M.start=mst;M.rounds=mr;M.slots=msl;M.blocked=mbl;M.unitPayout=mu;M.numPayout=parseInt(($('#sm-np').value||'').replace(/\D/g,''),10)||M.numPayout||3000000;
+    M.plans=mpr.plans;M.on=mon;if(mon)M.used=true;M.start=mst;M.rounds=mr;M.slots=msl;M.blocked=mbl;M.unitPayout=mu;M.opayNumber=($('#sm-opn').value||'').replace(/\D/g,'')||M.opayNumber||'7059719986';
     var gp=parseInt($('#s-gap').value,10);s.payGap=isNaN(gp)?5:Math.max(0,Math.min(20,gp));var pd=parseInt($('#sm-payday').value,10);M.payDay=(pd>=1&&pd<=28)?pd:2;
     s.blocked=bl;s.plans=pr.plans;s.dClosed=!$('#s-don').checked;
     s.group=$('#s-group').value.trim();s.opayName=$('#s-on').value.trim();s.opayNumber=$('#s-num').value.trim();s.slots=slots;s.cycle=$('#s-cycle').value;s.start=stv;s.rounds=rv;s.end=endKey();s.unitPayout=unitv;
