@@ -604,7 +604,7 @@ function paidOutTab(){
   h+='<div class="card"><h2>Who collects</h2>'+(rows.length?'<div class="list">'+rows.map(function(r){
     var b=r.m.payout?esc(r.m.payout.bank)+' · '+esc(r.m.payout.number)+' · '+esc(r.m.payout.name):'No bank account added';
     return '<div class="item"><div style="flex:1;min-width:0"><b>'+esc(r.m.name)+'</b> · '+(mOn()?schName(r.sc)+' · ':'')+'Number '+r.pos+(r.hold?' <span class="pill red">On hold</span>':'')+'<br><span class="small muted">'+(r.due?(r.sc==='m'?'Monthly #':'Contribution #')+r.pos+' · '+dueLabel(r.due)+' · Pay on '+dueLabel(r.pay):'After the last contribution')+'<br>'+b+'</span>'+barHTML(r.paid,r.ent)+'<span class="small">'+naira(r.paid)+' of '+naira(r.ent)+(r.left?' · '+naira(r.left)+' left':'')+'</span>'
-     +(r.left?'<div class="row" style="justify-content:flex-start;margin-top:6px"><button class="btn ghost sm" data-act="payfill" data-v="'+r.m.id+'|'+r.pos+'|'+r.sc+'">Record payment</button><button class="btn sm" data-act="payfull" data-v="'+r.m.id+'|'+r.pos+'|'+r.sc+'">Pay in full ('+naira(r.left)+')</button></div>':'')+'</div><div>'+rowPill(r)+'</div></div>'}).join('')+'</div>':'<p class="empty">Nobody has spun a number yet.</p>')+'</div>';
+     +(r.left?'<div class="row" style="justify-content:flex-start;margin-top:6px"><button class="btn ghost sm" data-act="payfill" data-v="'+r.m.id+'|'+r.pos+'|'+r.sc+'">Record payment</button><button class="btn sm" data-act="payfull" data-v="'+r.m.id+'|'+r.pos+'|'+r.sc+'">Pay in full ('+naira(r.left)+')</button>'+(r.paid<1?(ui.delnum===r.m.id+'|'+r.pos+'|'+r.sc?'<button class="btn bad sm" data-act="numdel" data-v="'+r.m.id+'|'+r.pos+'|'+r.sc+'">Yes, remove number '+r.pos+'</button><button class="btn ghost sm" data-act="numdelno">Cancel</button>':'<button class="btn bad sm" data-act="numdelask" data-v="'+r.m.id+'|'+r.pos+'|'+r.sc+'">Remove number</button>'):'')+'</div>':'')+'</div><div>'+rowPill(r)+'</div></div>'}).join('')+'</div>':'<p class="empty">Nobody has spun a number yet.</p>')+'</div>';
   var hist=(db.payouts||[]).filter(function(x){return scOf(x)===SC}).sort(function(a,b){return b.at-a.at});
   h+='<div class="card"><h3>Payout history</h3>'+(hist.length?'<div class="list">'+hist.map(function(x){var m=memberById(x.mid)||{name:'Removed'};return '<div class="item"><div><b>'+esc(m.name)+'</b> · Number '+x.pos+'<br><span class="small muted">'+fmt(x.at)+(x.note?' · '+esc(x.note):'')+'</span></div><div style="text-align:right"><div class="amt">'+naira(x.amount)+'</div><button class="btn bad sm" data-act="delpayout" data-id="'+x.id+'">Undo</button></div></div>'}).join('')+'</div>':'<p class="empty">No payouts recorded yet.</p>')+'</div>';
   return h;
@@ -1203,6 +1203,15 @@ document.addEventListener('click',function(e){
   else if(a==='atab'){ui.atab=v;ui.thread=null;render()}
   else if(a==='fillall'){var fa=$('#fill-a').value,fp=$('#fill-p').value;for(var z=1;z<=SSof(curAdminSc()).slots;z++){var ea=$('#po-a-'+z),ep=$('#po-p-'+z);if(ea&&fa)ea.value=fa.replace(/\D/g,'');if(ep&&fp)ep.value=fp.replace(/\D/g,'')}}
   else if(a==='release'){var rm=memberById(id);if(rm){updMember(rm.id,{released:!rm.released});render()}}
+  else if(a==='numdelask'){ui.delnum=v;render()}
+  else if(a==='numdelno'){ui.delnum='';render()}
+  else if(a==='numdel'){var nk=(v||'').split('|'),nm=memberById(nk[0]),np=parseInt(nk[1],10),nsc=nk[2]==='m'?'m':'d';ui.delnum='';
+    if(!nm){render();return}
+    var nf=nsc==='m'?'mspins':'spins',ncol=nsc==='m'?'mspots':'spots',gone=false,nsp=(nm[nf]||[]).filter(function(x){if(!gone&&x.pos===np){gone=true;return false}return true});
+    if(!gone){render();return}
+    if(CLOUD){var nb=fs.batch(),nu={};nu[nf]=nsp;nb.update(fs.collection('members').doc(nm.id),nu);nb.set(fs.collection(ncol).doc(String(np)),{holders:firebase.firestore.FieldValue.arrayRemove(nm.id)},{merge:true});
+      nb.commit().then(function(){var src=nsc==='m'?db.mspots:db.spots;src[np]=(src[np]||[]).filter(function(x){return x!==nm.id});nm[nf]=nsp;toast('Number '+np+' removed from '+nm.name);render()},function(){toast('Could not save. Check your internet.')})}
+    else{nm[nf]=nsp;save();render();toast('Number '+np+' removed from '+nm.name)}}
   else if(a==='payfull'){var pk8=(v||'').split('|'),pr8=payoutRows().filter(function(r){return r.m.id===pk8[0]&&String(r.pos)===pk8[1]&&r.sc===pk8[2]})[0];
     if(!pr8||pr8.left<1){render();return}
     if(pr8.hold&&!ui.holdOk){ui.holdOk=true;toast(pr8.m.name+' has red, so payout is on hold. Press Pay in full again to pay anyway.');return}
