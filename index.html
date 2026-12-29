@@ -587,7 +587,7 @@ function moneyCard(){
 function manualNumCard(){
   var sc=SC,ms=db.members.filter(function(m){return joined(m,sc)&&spinsLeft(m)>0});
   var tk=takenPositions(),free=wheelAll().filter(function(x){return !tk[x]});
-  var h='<form class="card" data-form="manualnum"><h2>Give a number by hand</h2><p class="muted small">Use this for a member who should not spin. Pick the member and the number. It then shows in the list below like a spun number, and you pay it the same way. It uses one of the member\'s spins.</p>';
+  var h='<form class="card" data-form="manualnum" data-sch="'+sc+'"><h2>Give a number by hand</h2><p class="muted small">Use this for a member who should not spin. Pick the member and the number. It then shows in the list below like a spun number, and you pay it the same way. It uses one of the member\'s spins.</p>';
   if(!ms.length||!free.length)return h+'<p class="empty">'+(!ms.length?'No member has a spin left.':'All numbers are taken.')+'</p></form>';
   h+='<div class="field"><label for="mn-m">Member</label><select id="mn-m">'+ms.map(function(m){return '<option value="'+m.id+'">'+esc(m.name)+' · '+spinsLeft(m)+' spin(s) left</option>'}).join('')+'</select></div>'
    +'<div class="field"><label for="mn-n">Number</label><select id="mn-n">'+free.map(function(x){return '<option value="'+x+'">Number '+x+'</option>'}).join('')+'</select></div><button class="btn" type="submit">Give this number</button></form>';
@@ -1361,7 +1361,7 @@ document.addEventListener('submit',function(e){
     updMember(mm0.id,jsc==='m'?{mamount:jam,mjoined:Date.now(),mspins:[]}:{amount:jam,djoined:Date.now(),spins:[]});
     ui.sc=jsc;toast('You have joined the '+schName(jsc)+' contribution.');if(!CLOUD)render();
   }else if(k==='manualnum'){
-    var mm9=memberById($('#mn-m').value),pos9=parseInt($('#mn-n').value,10),sc9=SC;
+    var sc9=f.dataset.sch==='m'?'m':'d';inS(sc9,function(){var mm9=memberById($('#mn-m').value),pos9=parseInt($('#mn-n').value,10);
     if(!mm9||!pos9){toast('Pick a member and a number.');return}
     if(takenPositions()[pos9]){toast('That number was just taken.');return}
     if(spinsLeft(mm9)<1){toast('That member has no spin left.');return}
@@ -1369,6 +1369,7 @@ document.addEventListener('submit',function(e){
     if(CLOUD){var bt9=fs.batch();bt9.set(fs.collection(sc9==='m'?'mspots':'spots').doc(String(pos9)),{holders:firebase.firestore.FieldValue.arrayUnion(mm9.id)},{merge:true});var up9={};up9[fld9]=sp9;bt9.update(fs.collection('members').doc(mm9.id),up9);
       bt9.commit().then(function(){var src9=sc9==='m'?db.mspots:db.spots;src9[pos9]=(src9[pos9]||[]).concat([mm9.id]);mm9[fld9]=sp9;toast('Number '+pos9+' given to '+mm9.name);render()},function(){toast('Could not save. Check your internet.')})}
     else{mm9[fld9]=sp9;save();render();toast('Number '+pos9+' given to '+mm9.name)}
+    });
   }else if(k==='paidout'){
     var pk=($('#po-pick').value||'').split('|'),prow=payoutRows().filter(function(r){return r.m.id===pk[0]&&String(r.pos)===pk[1]&&r.sc===pk[2]})[0];
     var pv=parseInt(($('#po-amt').value||'').replace(/\D/g,''),10)||0;
